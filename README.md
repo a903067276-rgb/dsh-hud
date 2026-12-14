@@ -150,11 +150,11 @@ step, sharing state between the button and the panel through a module-level stor
   Fields you set yourself always win over the preset. Custom URLs must be https (localhost/LAN excepted),
   redirects are never followed (so Authorization can't be bounced to another host), the key only ever
   travels in a header, and a 200 response that yields no number gets a one-time hint.
-- **`DSH_HUD_NO_WATCH=1` disables file watching entirely** — the HUD then refreshes purely
-  via its 30s polling + manual/focus refresh. Useful on machines with enormous directory
-  trees (e.g. a parent folder containing dozens of repos) where macOS file watchers are
-  unreliable; the watcher is also capped at 128 by default (deeper changes surface via
-  polling within ~30s).
+- **Polling only (since 1.9.5)**: file watching / SSE was removed. The HUD refreshes when the
+  panel opens, every 30s (light), on window focus and via the manual refresh button. The old
+  watcher walked up to 128 directories synchronously inside an HTTP request, which could
+  freeze the DSH host on macOS when TCC checks were slow (seen on DSH 0.3.0).
+  `DSH_HUD_NO_WATCH` is no longer needed.
 - **`DSH_HUD_BALANCE=off` disables the balance request entirely** — no outbound call, no log
   line, the panel just shows `--`.
 - **Balance only works with an official DeepSeek key.** The endpoint (`/user/balance`) is the
