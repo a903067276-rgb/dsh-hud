@@ -33,7 +33,7 @@
 - **自动刷新** —— 窗口打开且官方会话面板显示时拉数据；每 30 秒、窗口聚焦、手动刷新都会更新。无 fs.watch / SSE。
 - **设置** —— 显示方式、关注仓库、提交记录条数、余额选项与自定义字段。
 
-> **DSH 0.3 适配（v1.9.8 沿用 v1.9.6）**：当前目录读取 `ctx.workingDirectory.get(session)`（旧宿主回退 `session.header.cwd`）；链接工作树用 git 探针判断（`.git` 是文件）；MCP 改用官方管理器 + loader 数据源；旧的未提交角标漏算关注仓库子仓库的问题也补上了。
+> **DSH 0.3 适配（v1.9.9 沿用 v1.9.6）**：当前目录读取 `ctx.workingDirectory.get(session)`（旧宿主回退 `session.header.cwd`）；链接工作树用 git 探针判断（`.git` 是文件）；MCP 改用官方管理器 + loader 数据源；旧的未提交角标漏算关注仓库子仓库的问题也补上了。
 
 ## 安装
 

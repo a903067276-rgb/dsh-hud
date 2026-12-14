@@ -40,7 +40,7 @@
   - 内容：本会话统计（默认显示当前模型，点击展开全明细）、有改动（当前仓库行的分支/未提交/未跟踪是独立按钮 → `ctx.get('forgeChanges').open({sessionId, source:{kind:'local'}})`，再用 `chooseForgeScope` 点官方 `[data-forge-scope]` 菜单切到 branch/uncommitted；打开后 `ensureSidebarExpanded` 展开右栏。每个脏仓库默认展开文件列表，分未暂存/已暂存/未跟踪三组；行内状态字 + 路径 + `+n -n`；当前仓库文件行可点 → `forgeChanges.open(target, { path })` → 未提交范围并选中文件）、MCP 可展开明细、余额、更多(Skills 逐行)、关注仓库最近提交折叠（仅 extra Repos）；页脚更新时间/版本悬停/刷新。所有区块用现有线性 SVG（gauge/git/server/wallet/model/skills/history/refresh）与 DSW 主题变量。
   - **不包含**：文件树、逐文件 diff、暂存/还原、PR/评审、工作树操作（点击跳官方 Local changes）；当前会话统计/模型只是只读摘要。
 - **设置**：HudSettingsCard 保留 settings.section / plugins.row.config / plugins.bundle.config 三入口。新增「显示方式」select（window 默认 / sidebar 旧），写 `localStorage['dsh-hud-display-mode']`，提示保存后刷新页面生效。其余关注仓库/提交条数/余额字段不变。
-- **apply**：右侧栏 `sidebarRightTabs.register` + `sidebar.right.pane.tab` **始终注册**（切显示方式时恢复的旧 HUD 标签也能渲染，避免空标签「这类内容还没有可用的查看方式」）；`readDisplayMode() !== 'sidebar'` 时再注册 `shell.overlay` `HudView window`。input.left 状态桥 + 开关按钮总是注册。
+- **apply**：右侧栏 `sidebarRightTabs.register` + `sidebar.right.pane.tab` **始终注册**（切显示方式时恢复的旧 HUD 标签也能渲染，避免空标签「这类内容还没有可用的查看方式」）；`readDisplayMode() !== 'sidebar'` 时再注册 `shell.overlay` `HudView window`。input.left 状态桥 + 开关按钮总是注册。window 与旧侧栏两个 HudView 同时挂载时，`fetchSummary` 用 `summaryInFlight` 复用同一在途请求（同 sessionId），并针对 host 的 200ms 节流 429 做最多 3 次短退避；避免双视图同时请求让 host 回 429。
 
 ## 回归测试（59 条）
 

@@ -33,7 +33,7 @@ Session-level local changes, diffs, staging, reviews, and worktrees stay with DS
 - **Refresh** — window mode fetches while the HUD is open and the official session panel is visible; updates every 30s, on focus and via Refresh. No fs.watch / SSE.
 - **Settings** — Display mode, watched repos, commit count, balance options.
 
-> **DSH 0.3 adaptation (v1.9.8 continues v1.9.6)**: current directory from `ctx.workingDirectory.get(session)` (fallback: `session.header.cwd`); linked worktrees use a git probe (`.git` is a file); MCP reads the official manager plus loader rows instead of removed `tools.schemas()`; watched-repo subrepo counting fixed.
+> **DSH 0.3 adaptation (v1.9.9 continues v1.9.6)**: current directory from `ctx.workingDirectory.get(session)` (fallback: `session.header.cwd`); linked worktrees use a git probe (`.git` is a file); MCP reads the official manager plus loader rows instead of removed `tools.schemas()`; watched-repo subrepo counting fixed.
 
 ## Install
 
