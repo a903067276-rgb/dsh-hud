@@ -95,13 +95,13 @@ function loadClient({ displayMode } = {}) {
   }
 }
 
-test('默认 = 下方独立窗口：input.left 状态桥 + 开关按钮 + shell.overlay；不注册旧侧栏/分栏', () => {
+test('默认 = 下方独立窗口：input.left 状态桥 + 开关按钮 + shell.overlay；旧侧栏 tab 仍注册可恢复', () => {
   const { mod } = loadClient()
   const { ctx, calls } = fakeCtx()
   mod.apply(ctx)
 
-  assert.equal(calls.tabTypes.length, 0)
-  assert.equal(calls.registrations.some((r) => r.name === 'sidebar.right.pane.tab'), false)
+  assert.equal(calls.tabTypes.length, 1)
+  assert.equal(calls.registrations.some((r) => r.name === 'sidebar.right.pane.tab'), true)
   assert.equal(calls.registrations.some((r) => r.name === 'conversation.session.panel.section'), false)
   const stateSlot = calls.registrations.filter((r) => r.name === 'conversation.input.left')
   assert.equal(stateSlot.length, 1)
@@ -177,6 +177,9 @@ test('源码：默认窗口 + 设置可选 sidebar；包含漂亮线性图标与
   assert.ok(source.includes('未跟踪'))
   assert.ok(source.includes('modelDisplayName'))
   assert.ok(source.includes('hudOpen'))
+  assert.ok(source.includes('dsh-hud-file'))
+  assert.ok(source.includes('STATUS_TEXT'))
+  assert.ok(source.includes('未暂存'))
   assert.ok(source.includes('30'), 'refresh interval present')
   assert.ok(source.includes('setInterval(function ()') && source.includes('30000'))
   assert.ok(source.includes('ICON_GAUGE') && source.includes('ICON_MODEL') && source.includes('ICON_HISTORY') && source.includes('ICON_REFRESH'))

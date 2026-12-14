@@ -22,7 +22,7 @@
 
 - **数据路由**：`webServer.register({ kind: 'prefix', path: '/api/dsh-hud' })`，按 pathname 分流 `/diff` 与主查询；`?light=1` 只返回未提交数组（UI 现在不调用，保留兼容）。
 - **当前目录**：`resolveSessionCwd(session, workingDirectory)`：优先 `ctx.get('workingDirectory').get(session)`，服务缺失/抛错/空时回落 `session.header.cwd`；`getSessionCwd`、`/diff`、`collectSkills` 共用。
-- **Git**：一条 `bash -c` 跑 `symbolic-ref` / `rev-parse` / `status --porcelain=v1 -b` / `diff --numstat` / `log`，`__HUD_[BHSLN]__` 分隔。`collectGitCount`（轻量）与 `collectGit`（完整：当前仓库、一级子仓库、extraRepos 及其子仓库；当前仓库 `active:true`，关注仓库 `extra:true`，其子仓库带 `parent`）。仓库判定用 `git -C $d rev-parse --is-inside-work-tree`（**不能**用 `[ -d $d/.git ]`：链接 worktree 的 .git 是文件）。
+- **Git**：一条 `bash -c` 跑 `symbolic-ref` / `rev-parse` / `status --porcelain=v1 -b` / `diff --numstat` / `log`，`__HUD_[BHSLN]__` 分隔。status 与 numstat 都加 `-c core.quotePath=false`（中文文件路径不变成 `\346...` 转义，文件行可点并正确匹配 +/-）。`collectGitCount`（轻量）与 `collectGit`（完整：当前仓库、一级子仓库、extraRepos 及其子仓库；当前仓库 `active:true`，关注仓库 `extra:true`，其子仓库带 `parent`）。仓库判定用 `git -C $d rev-parse --is-inside-work-tree`（**不能**用 `[ -d $d/.git ]`：链接 worktree 的 .git 是文件）。
 - **MCP**：`ctx.mcpManager.list()`（管理器配置+注册，实时 status）→ `normalizeMcpServers`；再用 `ctx.get('loader').entries()` 找出**独立** `@deepseek-ai/dsh-mcp-client` 行，读 `options.config.serverName` 标 `attached`（桌面 5 个自定义 MCP 是后者；mcpManager 不含它们）。旧宿主才回落 `tools.schemas()` 的 `mcp__*`（0.3 已删）。
 - **Skills**：`skills.list({cwd, scope: agent})`，cwd 用当前目录。
 - **官方余额**：`credentials.resolve('DEEPSEEK_API_KEY')` → `GET https://api.deepseek.com/user/balance`，缓存/退避；失败返回 null（界面 `--`）。
@@ -37,16 +37,17 @@
   - hooks：store 订阅；anchor state + 观测 effect（仅 window 执行）；数据 state `{loading,data,error,sessionId}` + refreshTick；四个折叠 state（stats/mcp/more/commits）。
   - data effect：`visible && sessionId` 时 full fetch（`/api/dsh-hud?session=…` + repos localStorage）；`visible = anchor !== null && hudOpen !== false`（sidebar ≡ true）。挂载 30s 间隔（仅 `document.visibilityState==='visible'`）、window focus、visibilitychange、手动刷新；cleanup 取消计时/监听，并丢弃在途结果。hidden（会话面板关 / 按钮关）时 effect 直接返回，无请求。
   - window style：fixed left/top=panel.bottom+8/width=panel.width/maxHeight=底部到 composer seat 的余量（不再封顶 430）；独立边框圆角阴影；标题行有仪表盘图标；sidebar variant：`height:100%, overflowY:auto` 旧 tab 皮肤，无内层标题（tab 已有标题）。
-  - 内容：本会话统计（默认显示当前模型，点击展开全明细）、有改动（当前仓库行的分支/未提交/未跟踪是独立按钮 → `ctx.get('forgeChanges').open({sessionId, source:{kind:'local'}})`，再用 `chooseForgeScope` 点官方 `[data-forge-scope]` 菜单切到 branch/uncommitted；打开后 `ensureSidebarExpanded` 展开右栏）、MCP 可展开明细、余额、更多(Skills 逐行)、关注仓库最近提交折叠（仅 extra Repos）；页脚更新时间/版本悬停/刷新。所有区块用现有线性 SVG（gauge/git/server/wallet/model/skills/history/refresh）与 DSW 主题变量。
+  - 内容：本会话统计（默认显示当前模型，点击展开全明细）、有改动（当前仓库行的分支/未提交/未跟踪是独立按钮 → `ctx.get('forgeChanges').open({sessionId, source:{kind:'local'}})`，再用 `chooseForgeScope` 点官方 `[data-forge-scope]` 菜单切到 branch/uncommitted；打开后 `ensureSidebarExpanded` 展开右栏。每个脏仓库默认展开文件列表，分未暂存/已暂存/未跟踪三组；行内状态字 + 路径 + `+n -n`；当前仓库文件行可点 → `forgeChanges.open(target, { path })` → 未提交范围并选中文件）、MCP 可展开明细、余额、更多(Skills 逐行)、关注仓库最近提交折叠（仅 extra Repos）；页脚更新时间/版本悬停/刷新。所有区块用现有线性 SVG（gauge/git/server/wallet/model/skills/history/refresh）与 DSW 主题变量。
   - **不包含**：文件树、逐文件 diff、暂存/还原、PR/评审、工作树操作（点击跳官方 Local changes）；当前会话统计/模型只是只读摘要。
 - **设置**：HudSettingsCard 保留 settings.section / plugins.row.config / plugins.bundle.config 三入口。新增「显示方式」select（window 默认 / sidebar 旧），写 `localStorage['dsh-hud-display-mode']`，提示保存后刷新页面生效。其余关注仓库/提交条数/余额字段不变。
-- **apply**：`readDisplayMode()==='sidebar'` → 尝试 `sidebarRightTabs.register` + `sidebar.right.pane.tab`（若此刻服务还没就绪则 `ctx.inject(['sidebarRightTabs'], …)`）；否则（默认）注册 `shell.overlay` `HudView window`。input.left 状态桥 + 开关按钮总是注册。
+- **apply**：右侧栏 `sidebarRightTabs.register` + `sidebar.right.pane.tab` **始终注册**（切显示方式时恢复的旧 HUD 标签也能渲染，避免空标签「这类内容还没有可用的查看方式」）；`readDisplayMode() !== 'sidebar'` 时再注册 `shell.overlay` `HudView window`。input.left 状态桥 + 开关按钮总是注册。
 
 ## 回归测试（59 条）
 
 - `test/host-compat.test.js`：workingDirectory 优先/回落；MCP 状态归并；独立 mcp-client loader 行；host 接线静态检查。
-- `test/client-forms.test.js`：默认 window 注册 input.left + shell.overlay、不注册右栏；设置 sidebar 注册右栏 tab/body、不注册 shell.overlay；input.left 渲染开关按钮并能切换 hudOpen；window 无 anchor 时返回 null；源码含 scope/模型/链接等断言。
+- `test/client-forms.test.js`：默认 window 注册 input.left + shell.overlay，同时注册右栏 tab/body（旧标签恢复）；设置 sidebar 只注册右栏 tab/body、不注册 shell.overlay；input.left 渲染开关按钮并能切换 hudOpen；window 无 anchor 时返回 null；源码含 scope/模型/链接/文件行等断言。
 - `test/no-watch-scan.test.js`：无同步扫描/EventSource/fs.watch；30s 轮询保留。
+- 3081 实测（1.9.8）：脏仓库默认展开文件列表，未暂存含 `+n -n`；点 `lib/client.js` → Local changes 切到 Uncommitted 并选中该文件；中文路径显示正常；window↔sidebar 切换后旧 HUD 标签仍有内容。
 - 3081 实测（1.9.7）：标题均 12px/500；默认显示 DeepSeek-V4.1-Flash；展开全部后窗口 682px（原封顶 430）；开关按钮可关/开窗口与右栏 HUD；分支/未提交/未跟踪分别把 Local changes 切到 branch/uncommitted 并展开右栏；Skills 逐行。
 - 3081（1.9.6）实测：默认窗口紧贴官方会话面板下方（rect bottom 218 → HUD top 226，左/宽一致）；设 sidebar 后出现右侧栏 HUD 标签并能加载数据。
 

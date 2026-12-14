@@ -111,4 +111,4 @@ Git Bash），git porcelain 输出本身与平台无关，解析器已做 CRLF �
    `ctx.get()` 拿到的服务全是 `undefined`。
 3. **旧副本遮蔽**：`~/.dsh/profiles/web/node_modules` 里如果残留旧拷贝（而非软链），
    会遮蔽源码改动。插件更新后请检查此处，确保指向源码的软链。
-4. v1.9.7 起默认是官方会话面板下方的独立窗口；输入框的小仪表盘按钮可开关 HUD。显示方式存 localStorage `dsh-hud-display-mode`（window 默认 / sidebar 旧）；旧的 `dsh-hud-width` / `dsh-hud-pos` / `dsh-hud-panel-mode` 不再使用。
+4. v1.9.8 起默认是官方会话面板下方的独立窗口；输入框的小仪表盘按钮可开关 HUD；脏仓库默认展开文件列表（点文件在右侧栏打开对应未提交文件）。显示方式存 localStorage `dsh-hud-display-mode`（window 默认 / sidebar 旧）；旧的 `dsh-hud-width` / `dsh-hud-pos` / `dsh-hud-panel-mode` 不再使用。
