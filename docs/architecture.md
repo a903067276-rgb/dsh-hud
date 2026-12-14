@@ -1,73 +1,62 @@
-# 实现说明（architecture）
+# 实现说明（architecture，v1.9.6）
 
-dsh-hud 分两半，通过 HTTP 通信，互不感知对方内部：
+两种显示模式共享同一套内容组件 `HudView`：
+
+- **window（默认）**：注册 `shell.overlay`（id `dsh-hud-window`）。组件测量官方会话面板 DOM（`[data-session-panel]`，仅可见时存在）的 `getBoundingClientRect()`，把 HUD 作为独立 fixed 卡片放在它正下方 8px、同宽同 left；自有圆角/边框/阴影/标题。用 `MutationObserver`(body childList) 感知面板出现/消失，`ResizeObserver` 跟面板高度变化，window resize 重算。面板隐藏 → anchor=null → 不渲染；面板重新出现 → 重新挂载并拉数据。
+- **sidebar（旧）**：设置里把 `localStorage['dsh-hud-display-mode']` 设为 `sidebar` 并刷新后，apply 改走旧两段式：`sidebarRightTabs.register({id:'dsh-hud', kind:'dsh-hud', title:'HUD'})` + `sidebar.right.pane.tab` key `dsh-hud` → `HudView variant=sidebar`。默认没有这个 key，回退 window（默认）。旧 localStorage 键 `dsh-hud-panel-mode` 不读取。
 
 ```
-┌─ Host（Node，cordis 插件）─────────────┐      ┌─ Browser（client bundle）──────┐
-│  lib/index.js                          │      │  lib/client.js                 │
-│                                        │      │                                │
-│  inject: webServer / shell / sessions  │      │  inject: slots / timer         │
-│  / agents / tools / skills / apiProxy  │      │                                │
-│                                        │      │  seat 1: conversation.input.left│
-│  webServer.register(prefix /api/dsh-hud)──fetch──▶  "📊 HUD" 按钮 + 角标        │
-│    ├ /api/dsh-hud    git/mcp/skills/… │      │  seat 2: shell.overlay          │
-│    └ /api/dsh-hud/diff 单文件 diff      │      │  右侧浮层面板                   │
-└────────────────────────────────────────┘      └────────────────────────────────┘
+┌─ Host（Node，cordis 插件）──────────────┐      ┌─ Browser（client bundle）────────────────────┐
+│  lib/index.js                           │      │  lib/client.js                               │
+│  inject: shell / sessions / agents /    │      │  inject: slots                               │
+│  tools / skills / sessionProjections /  │      │  hidden conversation.input.left: sessionId +  │
+│  credentials；动态取 workingDirectory /  │      │    useProjection('perModelUsage') → 模块 store │
+│  mcpManager / loader / settings         │      │  shell.overlay: HudView(window) 默认          │
+│                                         │      │  sidebar.right.pane.tab: HudView(sidebar) 旧   │
+│  webServer /api/dsh-hud  ←─ fetch ──────┼──────▶  挂载时 full fetch / 30s / 聚焦 / 手动刷新     │
+│  light=1 / diff（API 兼容保留）           │      │  forgeChanges.open → 官方 Local changes       │
+└─────────────────────────────────────────┘      └──────────────────────────────────────────────┘
 ```
 
 ## Host 半（lib/index.js）
 
-- **数据路由**：`webServer.register({ kind: 'prefix', path: '/api/dsh-hud' })`，
-  handler 内按 `url.pathname` 分流 `/diff` 与主查询。`?light=1` 只返回 git（按钮角标用，
-  省去 MCP/skills 开销）。
-- **Git 一次 shell 调用收全**：`git symbolic-ref` / `rev-parse` / `status --porcelain=v1 -b` /
-  `diff --numstat` / `log` 拼进一条命令，用 `__HUD_[BHSLN]__` 分隔符分段，避免 4 次 shell
-  启动延迟。非 git 仓库（分支与 hash 均为空）返回 `null`，界面灰显。
-- **MCP 列表**：遍历 `tools.schemas()`，取 `mcp__<server>__<tool>` 前缀工具的第二段去重排序。
-- **Skills 列表**：`skills.list({ cwd, scope: agent })` —— scope 必须传 agent 对象本身，
-  不传只返回全局层。
-- **当前模型**：`apiProxy.sessions.models({ payload: { sessionId } })`，注意入参是 RPC
-  信封（`{ payload }`），返回值在 `res.result.value`。
-- **官方余额**：`credentials.resolve("DEEPSEEK_API_KEY")`（凭据服务，返回
-  `{ value, source }`）→ `GET https://api.deepseek.com/user/balance`（Bearer、5s 超时），
-  60s 内存缓存防抖；任何失败返回 `null`（界面 `--`）。key 只在 host 侧使用，不出机器。
-- **分模型用量投影单元 `perModelUsage`**：注册进 `ctx.sessionProjections`（与官方
-  token-meter 同机制，经 `session/projection` 帧推给浏览器）：
-  - `request/header` 事件标记"当前请求模型"（顺序生效，每次 +1 请求数）；
-  - usage 事件（assistant/chunk 的 usage 块、assistant/message）按当前模型累计；
-  - 同一 (轮,步) 重复样本**替换**而非累加（与 token-meter 同语义，防双计）；
-  - **契约（rc.8 起）**：`stateSchema` + `wire: { viewSchema, view }`，与官方一致
-    （2026-08-21 坑：旧契约的顶层 `schema`/`view` 不再被读取，wire 缺失 = 客户端
-    永远收不到该投影，"分模型"小节整体消失；stateVersion=2 使旧 checkpoint 失效重放）；
-  - 校验：`scripts/replay-permodel.mjs` 对真实会话日志重放，与独立参照折叠对账，
-    且分模型之和 == 官方 tokenUsage 总量（已实测一致）。
-- 只输出标量/数组，不序列化任何 live 对象；任何依赖缺失时静默跳过（HUD 是锦上添花）。
+- **数据路由**：`webServer.register({ kind: 'prefix', path: '/api/dsh-hud' })`，按 pathname 分流 `/diff` 与主查询；`?light=1` 只返回未提交数组（UI 现在不调用，保留兼容）。
+- **当前目录**：`resolveSessionCwd(session, workingDirectory)`：优先 `ctx.get('workingDirectory').get(session)`，服务缺失/抛错/空时回落 `session.header.cwd`；`getSessionCwd`、`/diff`、`collectSkills` 共用。
+- **Git**：一条 `bash -c` 跑 `symbolic-ref` / `rev-parse` / `status --porcelain=v1 -b` / `diff --numstat` / `log`，`__HUD_[BHSLN]__` 分隔。`collectGitCount`（轻量）与 `collectGit`（完整：当前仓库、一级子仓库、extraRepos 及其子仓库；当前仓库 `active:true`，关注仓库 `extra:true`，其子仓库带 `parent`）。仓库判定用 `git -C $d rev-parse --is-inside-work-tree`（**不能**用 `[ -d $d/.git ]`：链接 worktree 的 .git 是文件）。
+- **MCP**：`ctx.mcpManager.list()`（管理器配置+注册，实时 status）→ `normalizeMcpServers`；再用 `ctx.get('loader').entries()` 找出**独立** `@deepseek-ai/dsh-mcp-client` 行，读 `options.config.serverName` 标 `attached`（桌面 5 个自定义 MCP 是后者；mcpManager 不含它们）。旧宿主才回落 `tools.schemas()` 的 `mcp__*`（0.3 已删）。
+- **Skills**：`skills.list({cwd, scope: agent})`，cwd 用当前目录。
+- **官方余额**：`credentials.resolve('DEEPSEEK_API_KEY')` → `GET https://api.deepseek.com/user/balance`，缓存/退避；失败返回 null（界面 `--`）。
+- **会话统计**：客户端隐藏 input.left seat 订阅官方 `tokenUsage` / `sessionStats` / `contextPressure` / `contextBreakdown` / `plan` / `perModelUsage`，折成小对象放模块 store。`perModelUsage` 是本插件投影（stateVersion 2；view 增加 `currentModel`）。
+- **本会话区**：默认两行摘要（轮/步·tok/s；总 token·缓存命中·上下文%），点击展开明细（回合/步数、解码速度、模型/工具耗时、平均首字、Token 四桶、上下文占用+构成、当前模型、计划模式、分模型>1）。页头「展开全部」一键展开所有折叠块；字号统一 11/12/15。
 
 ## Client 半（lib/client.js）
 
-- **打包格式**：手写 `window.__ModuleLoader__.load({ id, factory })` 模块，factory 里
-  `require('react')`，`exports.inject = ['slots', 'timer']`。这是当前 DSH web 的 client
-  插件格式（无构建步骤，仓库里就是最终产物）。
-- **跨组件共享状态**：模块级 store（不可变快照 + `useSyncExternalStore`）。按钮写开合，
-  面板读开合 + 数据；投影数据也经它中转。
-- **两个 seat**：
-  - `conversation.input.left`（session 级 seat，有 `useProjection`）——按钮 + 角标；
-    在此订阅官方投影：`plan` / `tokenUsage` / `sessionStats` / `contextPressure` /
-    `perModelUsage`，提取标量后 `emit` 进共享 store。
-  - `shell.overlay`（root 级 seat，**没有** `useProjection`）——浮层面板，从共享 store
-    读投影数据。
-- **轮询**：面板开 30s 全量刷新；面板关只轮询 git light 数据（角标常驻）。
-- **交互细节**：面板宽度 200–480 可拖（左缘把手），`localStorage('dsh-hud-width')` 记忆；
-  小节标题可折叠，带计数徽标；文件行点击按需拉 `/diff`，diff 缓存在组件 state。
-- 样式全部走 DSW CSS 变量（`var(--dsw-alias-*, fallback)`），跟随宿主主题。
+- 手写 `window.__ModuleLoader__.load({ id, factory })`，无构建步骤，`exports.inject = ['slots']`。
+- **状态桥**：隐藏的 `conversation.input.left`（id `dsh-hud-state`）返回 null，只把 `sessionId` 与 `useProjection('perModelUsage')` 等官方投影写进模块级 session store（`useSyncExternalStore`）。shell.overlay/sidebar slot 是 root/部分 seat，没有这些 props。
+- **HudView(props)**：`variant: 'window' | 'sidebar'`；两者内容完全一致。
+  - hooks：store 订阅；anchor state + 观测 effect（仅 window 执行）；数据 state `{loading,data,error,sessionId}` + refreshTick；四个折叠 state（mcp/models/more/commits）。
+  - data effect：`visible && sessionId` 时 full fetch（`/api/dsh-hud?session=…` + repos localStorage），挂载 30s 间隔（仅 `document.visibilityState==='visible'`）、window focus、visibilitychange、手动刷新；cleanup 取消计时/监听，并丢弃在途结果。hidden 时 effect 直接返回，无请求。
+  - window style：fixed left/top=panel.bottom+8/width=panel.width/maxHeight=min(430, 底部到 composer seat 的余量)；独立边框圆角阴影；标题行有仪表盘图标；sidebar variant：`height:100%, overflowY:auto` 旧 tab 皮肤，无内层标题（tab 已有标题）。
+  - 内容：有改动（当前仓库行 → `ctx.get('forgeChanges').open({sessionId, source:{kind:'local'}})`；无 Forge 不可点；仅显示脏仓库，干净数量一句概括）、MCP 可展开明细、余额、更多(Skills)、关注仓库最近提交折叠（仅 extra Repos）；页脚更新时间/版本悬停/刷新。本会话统计（两行摘要，点击展开全明细）、余额、更多(Skills)；所有区块用现有 `icon(ICON_*, size, color)` 线性 SVG（gauge/git/server/wallet/model/skills/history/refresh），DSW 主题变量，无硬编码颜色。
+  - **不包含**：文件树、逐文件 diff、暂存/还原、PR/评审、工作树操作、当前会话 token/plan 数字（官方覆盖）。
+- **设置**：HudSettingsCard 保留 settings.section / plugins.row.config / plugins.bundle.config 三入口。新增「显示方式」select（window 默认 / sidebar 旧），写 `localStorage['dsh-hud-display-mode']`，提示保存后刷新页面生效。其余关注仓库/提交条数/余额字段不变。
+- **apply**：`readDisplayMode()==='sidebar'` → 尝试 `sidebarRightTabs.register` + `sidebar.right.pane.tab`（若此刻服务还没就绪则 `ctx.inject(['sidebarRightTabs'], …)`）；否则（默认）注册 `shell.overlay` `HudView window`。隐藏 input.left 状态桥总是注册。
 
-## 已知坑（给维护者）
+## 回归测试（59 条）
 
-1. `ctx.effect(fn)` 会**立即执行** `fn`：`ctx.effect(dispose)` 等于注册完立刻注销（404 根因）。
-   必须用箭头函数包裹：`ctx.effect(() => webServer.register(...))`。
-2. React hooks 必须在条件 return 之前全部声明（面板组件在 `!snap.open` 提前 return）。
-3. `shell.run` 返回 `CollectedOutput`，`.text` 才是字符串；判定非 git 仓库用 `exitCode`。
-4. `git log --pretty=format:%h|%s|%ct` 的 `|` 会被 bash 当管道，format 必须加引号。
-5. 宿主组合（patch 层）变化必须重启 `dsh web`；client 侧改动经 HMR 热更。
-6. 手动挂载（用户 patch 层）必须双 entry；官方 bundle 流程（仓库根 `cordis.patch.yml`）
-   单 entry 包名挂载即可，无此问题。
+- `test/host-compat.test.js`：workingDirectory 优先/回落；MCP 状态归并；独立 mcp-client loader 行；host 接线静态检查。
+- `test/client-forms.test.js`：默认 window 注册 hidden state + shell.overlay、不注册右栏；设置 sidebar 注册右栏 tab/body、不注册 shell.overlay；隐藏 seat 返回 null；window 无 anchor 时返回 null；源码含图标/forgeChanges/displayMode 断言。
+- `test/no-watch-scan.test.js`：无同步扫描/EventSource/fs.watch；30s 轮询保留。
+- 3081 实测：默认窗口紧贴官方会话面板下方（rect bottom 218 → HUD top 226，左/宽一致）；设 sidebar 后出现右侧栏 HUD 标签并能加载数据。
+
+## 已知坑
+
+1. `ctx.effect(fn)` 会立即执行 `fn`，注册 effect 必须用箭头函数包裹。
+2. Hooks 必须全部在条件 return 之前。
+3. `shell.execute(shell.resolve(request)).result()` 的 `stdout.text` 才是字符串。
+4. `git log --pretty=format:%h|%s|%ct` 的 `|` 需要引号.
+5. 改宿主 patch 需重启 dsh web；改 client 需刷新/HMR。
+6. 手动挂载需双 entry；bundle 单 entry 即可。
+7. 3081 与桌面共用 sessions，旧桌面会话不是 3081 host 的 live session（`sessions.get` 为空）→ HUD 显示不是 Git 仓库；用 3081 里新建的 live 会话。
+8. 窗口模式靠 DOM `[data-session-panel]` 锚定，若官方改属性/布局要跟着改选择器；目前 0.3.0-rc.2 验证。
+9. sidebar 模式在 save 后需要刷新页面（apply 时读 localStorage 决定注册）。

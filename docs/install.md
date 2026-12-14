@@ -72,9 +72,10 @@ dsh plugin --profile web add "github:a903067276-rgb/dsh-hud#main"
 
 ## 验证是否装好
 
-- 输入框工具行出现「📊 HUD」按钮，右上角浮出面板；
+- 打开一个 live 会话的官方会话面板，在它下方 8px 处看到独立的 HUD 窗口（300px 同宽、独立边框）；
 - 浏览器访问 `/plugins/dsh-hud/client.js` 返回 200；
-- 打开面板能拉到 Git 状态 / MCP 列表 / Skills 列表（非 git 仓库时 Git 段显示"不是 Git 仓库"，属正常）。
+- 窗口显示有改动的仓库、MCP 汇总、余额、更多（Skills）；输入框旁没有 HUD 按钮。设置 → HUD → 显示方式 可切回旧右侧栏标签页（保存后刷新）。
+- 非 git 仓库、或 3081 打开旧会话（不是该 host 的 live session）时，HUD 窗口会显示"不是 Git 仓库"。
 
 ## 卸载
 
@@ -110,4 +111,4 @@ Git Bash），git porcelain 输出本身与平台无关，解析器已做 CRLF �
    `ctx.get()` 拿到的服务全是 `undefined`。
 3. **旧副本遮蔽**：`~/.dsh/profiles/web/node_modules` 里如果残留旧拷贝（而非软链），
    会遮蔽源码改动。插件更新后请检查此处，确保指向源码的软链。
-4. 面板宽度的记忆存在浏览器 `localStorage`（键 `dsh-hud-width`），清缓存不影响功能。
+4. v1.9.6 起默认是官方会话面板下方的独立窗口；显示方式存 localStorage `dsh-hud-display-mode`（window 默认 / sidebar 旧）；旧的 `dsh-hud-width` / `dsh-hud-pos` / `dsh-hud-panel-mode` 不再使用。
