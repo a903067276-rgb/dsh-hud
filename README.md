@@ -10,7 +10,7 @@
 
 An unofficial **HUD summary** plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) web.
 
-**Default mode = a separate small window parked directly below the official session panel** (same width, 8px gap; each window keeps its own border, radius and shadow — stacked in one column but independent). It takes no right-sidebar tab and adds no composer button. It only summarizes what the official UI does not show at a glance: **uncommitted work across watched repos, MCP, balance, and per-model usage**.
+**Default mode = a separate small window parked directly below the official session panel** (same width, 8px gap; each window keeps its own border, radius and shadow — stacked in one column but independent). It takes no right-sidebar tab. The composer tool row keeps a small gauge button that closes the HUD (or opens it again); in legacy sidebar mode it opens/collapses the HUD tab. It only summarizes what the official UI does not show at a glance: **uncommitted work across watched repos, MCP, balance, and per-model usage**.
 
 The old **right-sidebar tab** is still available: Settings → HUD → Display mode → "右侧栏标签页（旧）" (legacy right-sidebar tab), save then refresh the page.
 
@@ -22,18 +22,18 @@ Session-level local changes, diffs, staging, reviews, and worktrees stay with DS
 
 ## Features (identical in window and legacy sidebar modes)
 
-- **Cross-repo uncommitted overview** — session directory + first-level sub-repos + `extraRepos` (including their sub-repos); one line per repo: name, branch, `↑n ↓m`, uncommitted file count.
+- **Cross-repo uncommitted overview** — session directory + first-level sub-repos + `extraRepos` (including their sub-repos); one line per repo: name, branch, `↑n ↓m`, uncommitted and untracked file counts. **Branch / uncommitted / untracked** are clickable: each expands the official Local changes in the right sidebar and switches to the matching scope (branch → Branch; uncommitted/untracked → Uncommitted).
 - **Dirty repos only** — current repo first, otherwise collection order; clean repos collapse into "N clean repos". Recent commits for watched repos live in a closed fold; current-session commits are not shown.
-- **Click the current-repo row → official Local changes** — via `ctx.forgeChanges.open({ sessionId, source: { kind: 'local' } })`; not clickable without Forge. HUD itself shows no file tree, diff, staging, review or worktree controls.
+- **Click the current-repo row → official Local changes** — the row opens the Branch scope; the counts open their own scopes. Not clickable without Forge. HUD itself shows no file tree, diff, staging, review or worktree controls.
 - **MCP summary** — managed servers from `ctx.mcpManager.list()` (ok / connecting / failed / auth / disabled). Standalone `@deepseek-ai/dsh-mcp-client` rows are read from loader entries and shown as "attached" (official does not expose their live state). On-demand tools are not missed.
-- **Session metrics** — a two-line summary: turns/steps · tok/s; total tokens · cache hit · context usage. Click to expand all details: model/tool time, average TTFT, token buckets (uncached/cache read/cache write/output), context usage and composition (system/tools/messages), current model, plan mode, per-model breakdown (>1 model). The header's Expand all button opens every fold at once.
+- **Session metrics** — a two-line summary: turns/steps · tok/s; total tokens · cache hit · context usage. The current model (e.g. DeepSeek-V4.1-Flash) is also shown next to the title while collapsed. Click to expand all details: model/tool time, average TTFT, token buckets (uncached/cache read/cache write/output), context usage and composition (system/tools/messages), current model, plan mode, per-model breakdown (>1 model). The header's Expand all button opens every fold at once.
 - **Balance** — official DeepSeek balance by default, custom endpoint, or off.
-- **More** — skills list, collapsed; DSH version in footer hover.
-- **Consistent linear icons** — gauge, git branch, history, MCP server, wallet, sparkle, skills bolt, refresh; official-style outline icons using DSW theme tokens.
-- **Refresh** — window mode fetches while the official session panel is visible; updates every 30s, on focus and via Refresh. No fs.watch / SSE.
+- **More** — skills list, collapsed, one skill per line when expanded; DSH version in footer hover.
+- **Consistent linear icons / type scale** — gauge, git branch, history, MCP server, wallet, sparkle, skills bolt, refresh; official-style outline icons using DSW theme tokens. HUD and all section titles are 12px / 500 / secondary, body 12px, secondary info 11px.
+- **Refresh** — window mode fetches while the HUD is open and the official session panel is visible; updates every 30s, on focus and via Refresh. No fs.watch / SSE.
 - **Settings** — Display mode, watched repos, commit count, balance options.
 
-> **DSH 0.3 adaptation (v1.9.6)**: current directory from `ctx.workingDirectory.get(session)` (fallback: `session.header.cwd`); linked worktrees use a git probe (`.git` is a file); MCP reads the official manager plus loader rows instead of removed `tools.schemas()`; watched-repo subrepo counting fixed.
+> **DSH 0.3 adaptation (v1.9.7 continues v1.9.6)**:  current directory from `ctx.workingDirectory.get(session)` (fallback: `session.header.cwd`); linked worktrees use a git probe (`.git` is a file); MCP reads the official manager plus loader rows instead of removed `tools.schemas()`; watched-repo subrepo counting fixed.
 
 ## Install
 
@@ -50,8 +50,8 @@ Restart `dsh web` if the host asks.
 **Default window mode**
 
 1. Open a live session and click the session-panel button in the title bar (the same toggle that shows Environment / Auto computer use).
-2. Once the official session panel shows, the separate HUD window sits directly below it (same width, 8px gap), with its own header (gauge icon + HUD). It hides when the official panel closes. Its sections keep their own fold states.
-3. Content: Changes (repo rows), MCP, Balance, Per-model (only when >1 model), More (Skills), watched-repo recent commits fold, footer updated time / version / Refresh. Click the current-repo row to open official Local changes.
+2. Once the official session panel shows, the separate HUD window sits directly below it (same width, 8px gap), with its own header (gauge icon + HUD). It uses the full available height above the composer (taller than 1.9.6, less scrolling when expanded). The small gauge button in the composer tool row closes/reopens the HUD; while closed it does not fetch. The window hides when the official panel closes.
+3. Content: session metrics (current model also visible while collapsed), Changes (branch / uncommitted / untracked links on the current repo open and expand the matching Local changes scope in the right sidebar), MCP, Balance, More (skills one per line), watched-repo recent commits fold, footer updated time / version / Refresh.
 
 **Legacy right-sidebar tab (setting)**
 

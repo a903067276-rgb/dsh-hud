@@ -1,5 +1,5 @@
 // 客户端形态回归（v1.9.6）：默认 = 官方会话面板下方独立 HUD 窗口（shell.overlay）；
-// 设置里可选旧右侧栏标签页。隐藏的 conversation.input.left seat 只负责把 sessionId/modelUsage 写进模块 store。
+// 设置里可选旧右侧栏标签页。conversation.input.left seat 负责写入 sessionId/modelUsage，也渲染输入框 HUD 开关按钮。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -26,7 +26,7 @@ function mockReact() {
     },
     useEffect() { hookIndex++ },
     useSyncExternalStore(_subscribe, getSnapshot) { hookIndex++; return getSnapshot() },
-    __reset() { hookIndex = 0 },
+    __reset() { hookIndex = 0; state.length = 0 },
   }
   return api
 }
@@ -95,7 +95,7 @@ function loadClient({ displayMode } = {}) {
   }
 }
 
-test('默认 = 下方独立窗口：隐藏 input.left 状态桥 + shell.overlay；不注册旧侧栏/分栏/可见按钮', () => {
+test('默认 = 下方独立窗口：input.left 状态桥 + 开关按钮 + shell.overlay；不注册旧侧栏/分栏', () => {
   const { mod } = loadClient()
   const { ctx, calls } = fakeCtx()
   mod.apply(ctx)
@@ -130,13 +130,27 @@ test('设置里选旧侧边栏 → 注册官方右栏标签页 + body；没有 s
   assert.equal(calls.registrations.some((r) => r.name === 'conversation.input.left'), true, '状态桥保留')
 })
 
-test('隐藏 input.left seat 返回 null；shell.overlay 没有 anchor 时返回 null', () => {
+test('input.left seat 渲染 HUD 开关按钮并可在打开/关闭间切换；shell.overlay 没有 anchor 时返回 null', () => {
   const { mod, react } = loadClient()
   const { ctx, calls } = fakeCtx()
   mod.apply(ctx)
   const stateComp = calls.registrations.find((r) => r.name === 'conversation.input.left').component
+  const props = { sessionId: 'session-test', useProjection: () => ({ models: [] }) }
   react.__reset()
-  assert.equal(stateComp({ sessionId: 'session-test', useProjection: () => ({ models: [] }) }), null)
+  const button = stateComp(props)
+  assert.equal(button.type, 'button')
+  assert.equal(button.props['aria-label'], 'HUD 状态面板')
+  assert.ok(button.props.className.includes('dsh-hud-toggle-btn'))
+  assert.equal(button.props['aria-pressed'], 'true')
+  assert.equal(button.props.title, '关闭 HUD 面板')
+  button.props.onClick()
+  react.__reset()
+  const closed = stateComp(props)
+  assert.equal(closed.props['aria-pressed'], 'false')
+  assert.equal(closed.props.title, '打开 HUD 面板')
+  closed.props.onClick()
+  react.__reset()
+  assert.equal(stateComp(props).props['aria-pressed'], 'true')
 
   const overlayComp = calls.registrations.find((r) => r.name === 'shell.overlay').component
   react.__reset()
@@ -157,6 +171,12 @@ test('源码：默认窗口 + 设置可选 sidebar；包含漂亮线性图标与
   assert.ok(source.includes('anchor.top +'))
   assert.ok(source.includes('forgeChanges'))
   assert.ok(source.includes('source: { kind: "local" }'))
+  assert.ok(source.includes('dsh-hud-toggle-btn'))
+  assert.ok(source.includes('data-forge-scope'))
+  assert.ok(source.includes('chooseForgeScope'))
+  assert.ok(source.includes('未跟踪'))
+  assert.ok(source.includes('modelDisplayName'))
+  assert.ok(source.includes('hudOpen'))
   assert.ok(source.includes('30'), 'refresh interval present')
   assert.ok(source.includes('setInterval(function ()') && source.includes('30000'))
   assert.ok(source.includes('ICON_GAUGE') && source.includes('ICON_MODEL') && source.includes('ICON_HISTORY') && source.includes('ICON_REFRESH'))

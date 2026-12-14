@@ -27,27 +27,28 @@
 - **Skills**：`skills.list({cwd, scope: agent})`，cwd 用当前目录。
 - **官方余额**：`credentials.resolve('DEEPSEEK_API_KEY')` → `GET https://api.deepseek.com/user/balance`，缓存/退避；失败返回 null（界面 `--`）。
 - **会话统计**：客户端隐藏 input.left seat 订阅官方 `tokenUsage` / `sessionStats` / `contextPressure` / `contextBreakdown` / `plan` / `perModelUsage`，折成小对象放模块 store。`perModelUsage` 是本插件投影（stateVersion 2；view 增加 `currentModel`）。
-- **本会话区**：默认两行摘要（轮/步·tok/s；总 token·缓存命中·上下文%），点击展开明细（回合/步数、解码速度、模型/工具耗时、平均首字、Token 四桶、上下文占用+构成、当前模型、计划模式、分模型>1）。页头「展开全部」一键展开所有折叠块；字号统一 11/12/15。
+- **本会话区**：默认两行摘要（轮/步·tok/s；总 token·缓存命中·上下文%），收缩时标题旁显示当前模型（`perModelUsage.currentModel` → `modelDisplayName`）。点击展开明细（回合/步数、解码速度、模型/工具耗时、平均首字、Token 四桶、上下文占用+构成、当前模型、计划模式、分模型>1）。页头「展开全部」一键展开所有折叠块。标题统一 12px / 500 / 次要色，正文 12px，次要 11px。
 
 ## Client 半（lib/client.js）
 
 - 手写 `window.__ModuleLoader__.load({ id, factory })`，无构建步骤，`exports.inject = ['slots']`。
-- **状态桥**：隐藏的 `conversation.input.left`（id `dsh-hud-state`）返回 null，只把 `sessionId` 与 `useProjection('perModelUsage')` 等官方投影写进模块级 session store（`useSyncExternalStore`）。shell.overlay/sidebar slot 是 root/部分 seat，没有这些 props。
+- **状态桥 + 开关按钮**：`conversation.input.left`（id `dsh-hud-state`）把 `sessionId` 与官方投影写进模块级 session store（`useSyncExternalStore`），并渲染 28px 仪表盘按钮。window 模式点击切换 store.hudOpen（默认 true）；sidebar 模式 `right.openTab('dsh-hud')` / 已展开且当前是 HUD → `right.toggleExpanded()`。shell.overlay/sidebar slot 是 root/部分 seat，没有这些 props。
 - **HudView(props)**：`variant: 'window' | 'sidebar'`；两者内容完全一致。
-  - hooks：store 订阅；anchor state + 观测 effect（仅 window 执行）；数据 state `{loading,data,error,sessionId}` + refreshTick；四个折叠 state（mcp/models/more/commits）。
-  - data effect：`visible && sessionId` 时 full fetch（`/api/dsh-hud?session=…` + repos localStorage），挂载 30s 间隔（仅 `document.visibilityState==='visible'`）、window focus、visibilitychange、手动刷新；cleanup 取消计时/监听，并丢弃在途结果。hidden 时 effect 直接返回，无请求。
-  - window style：fixed left/top=panel.bottom+8/width=panel.width/maxHeight=min(430, 底部到 composer seat 的余量)；独立边框圆角阴影；标题行有仪表盘图标；sidebar variant：`height:100%, overflowY:auto` 旧 tab 皮肤，无内层标题（tab 已有标题）。
-  - 内容：有改动（当前仓库行 → `ctx.get('forgeChanges').open({sessionId, source:{kind:'local'}})`；无 Forge 不可点；仅显示脏仓库，干净数量一句概括）、MCP 可展开明细、余额、更多(Skills)、关注仓库最近提交折叠（仅 extra Repos）；页脚更新时间/版本悬停/刷新。本会话统计（两行摘要，点击展开全明细）、余额、更多(Skills)；所有区块用现有 `icon(ICON_*, size, color)` 线性 SVG（gauge/git/server/wallet/model/skills/history/refresh），DSW 主题变量，无硬编码颜色。
-  - **不包含**：文件树、逐文件 diff、暂存/还原、PR/评审、工作树操作、当前会话 token/plan 数字（官方覆盖）。
+  - hooks：store 订阅；anchor state + 观测 effect（仅 window 执行）；数据 state `{loading,data,error,sessionId}` + refreshTick；四个折叠 state（stats/mcp/more/commits）。
+  - data effect：`visible && sessionId` 时 full fetch（`/api/dsh-hud?session=…` + repos localStorage）；`visible = anchor !== null && hudOpen !== false`（sidebar ≡ true）。挂载 30s 间隔（仅 `document.visibilityState==='visible'`）、window focus、visibilitychange、手动刷新；cleanup 取消计时/监听，并丢弃在途结果。hidden（会话面板关 / 按钮关）时 effect 直接返回，无请求。
+  - window style：fixed left/top=panel.bottom+8/width=panel.width/maxHeight=底部到 composer seat 的余量（不再封顶 430）；独立边框圆角阴影；标题行有仪表盘图标；sidebar variant：`height:100%, overflowY:auto` 旧 tab 皮肤，无内层标题（tab 已有标题）。
+  - 内容：本会话统计（默认显示当前模型，点击展开全明细）、有改动（当前仓库行的分支/未提交/未跟踪是独立按钮 → `ctx.get('forgeChanges').open({sessionId, source:{kind:'local'}})`，再用 `chooseForgeScope` 点官方 `[data-forge-scope]` 菜单切到 branch/uncommitted；打开后 `ensureSidebarExpanded` 展开右栏）、MCP 可展开明细、余额、更多(Skills 逐行)、关注仓库最近提交折叠（仅 extra Repos）；页脚更新时间/版本悬停/刷新。所有区块用现有线性 SVG（gauge/git/server/wallet/model/skills/history/refresh）与 DSW 主题变量。
+  - **不包含**：文件树、逐文件 diff、暂存/还原、PR/评审、工作树操作（点击跳官方 Local changes）；当前会话统计/模型只是只读摘要。
 - **设置**：HudSettingsCard 保留 settings.section / plugins.row.config / plugins.bundle.config 三入口。新增「显示方式」select（window 默认 / sidebar 旧），写 `localStorage['dsh-hud-display-mode']`，提示保存后刷新页面生效。其余关注仓库/提交条数/余额字段不变。
-- **apply**：`readDisplayMode()==='sidebar'` → 尝试 `sidebarRightTabs.register` + `sidebar.right.pane.tab`（若此刻服务还没就绪则 `ctx.inject(['sidebarRightTabs'], …)`）；否则（默认）注册 `shell.overlay` `HudView window`。隐藏 input.left 状态桥总是注册。
+- **apply**：`readDisplayMode()==='sidebar'` → 尝试 `sidebarRightTabs.register` + `sidebar.right.pane.tab`（若此刻服务还没就绪则 `ctx.inject(['sidebarRightTabs'], …)`）；否则（默认）注册 `shell.overlay` `HudView window`。input.left 状态桥 + 开关按钮总是注册。
 
 ## 回归测试（59 条）
 
 - `test/host-compat.test.js`：workingDirectory 优先/回落；MCP 状态归并；独立 mcp-client loader 行；host 接线静态检查。
-- `test/client-forms.test.js`：默认 window 注册 hidden state + shell.overlay、不注册右栏；设置 sidebar 注册右栏 tab/body、不注册 shell.overlay；隐藏 seat 返回 null；window 无 anchor 时返回 null；源码含图标/forgeChanges/displayMode 断言。
+- `test/client-forms.test.js`：默认 window 注册 input.left + shell.overlay、不注册右栏；设置 sidebar 注册右栏 tab/body、不注册 shell.overlay；input.left 渲染开关按钮并能切换 hudOpen；window 无 anchor 时返回 null；源码含 scope/模型/链接等断言。
 - `test/no-watch-scan.test.js`：无同步扫描/EventSource/fs.watch；30s 轮询保留。
-- 3081 实测：默认窗口紧贴官方会话面板下方（rect bottom 218 → HUD top 226，左/宽一致）；设 sidebar 后出现右侧栏 HUD 标签并能加载数据。
+- 3081 实测（1.9.7）：标题均 12px/500；默认显示 DeepSeek-V4.1-Flash；展开全部后窗口 682px（原封顶 430）；开关按钮可关/开窗口与右栏 HUD；分支/未提交/未跟踪分别把 Local changes 切到 branch/uncommitted 并展开右栏；Skills 逐行。
+- 3081（1.9.6）实测：默认窗口紧贴官方会话面板下方（rect bottom 218 → HUD top 226，左/宽一致）；设 sidebar 后出现右侧栏 HUD 标签并能加载数据。
 
 ## 已知坑
 

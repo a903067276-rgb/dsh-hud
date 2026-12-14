@@ -1,6 +1,6 @@
 {
   "name": "dsh-hud",
-  "version": "1.9.6",
+  "version": "1.9.7",
   "description": "An independent HUD window below the DSH official session panel (legacy sidebar tab available in settings): cross-repo uncommitted overview, MCP status, balance, per-model usage",
   "icon": "assets/icon.svg",
   "type": "module",
