@@ -67,7 +67,7 @@ Settings → HUD → Display mode → "右侧栏标签页（旧）" → Save →
 
 ## Requirements
 
-- DSH web (tested on 0.3.0-rc.2; `peerDependencies` covers `^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.3.0-rc.1`)
+- DSH web (tested on 0.3.0-rc.2; `peerDependencies` covers `^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.3.0-rc.1`). The default window mode needs the official session panel (0.3); on older 0.1.7–0.2.x hosts choose the legacy right-sidebar tab in Settings first — not tested in this round.
 - `git` on PATH
 - Display mode is stored in browser localStorage key `dsh-hud-display-mode` (`window` default / `sidebar`); the old `dsh-hud-panel-mode` is no longer read.
 - **Maintenance policy**: follows the latest DSH release; old-host fallbacks are kept but not tested this round. The compatibility matrix only lists verified versions.

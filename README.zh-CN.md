@@ -67,7 +67,7 @@ dsh plugin --profile web add "github:a903067276-rgb/dsh-hud#main"
 
 ## 环境要求
 
-- DSH web（0.3.0-rc.2 实测；`peerDependencies` 覆盖 `^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.3.0-rc.1`）
+- DSH web（0.3.0-rc.2 实测；`peerDependencies` 覆盖 `^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.3.0-rc.1`）。默认窗口模式依赖官方会话面板（0.3）；0.1.7–0.2.x 旧宿主如需使用请先在设置里选「右侧栏标签页（旧）」，本版未在旧宿主实测。
 - `git` 命令行可用
 - 显示方式存在浏览器 localStorage 键 `dsh-hud-display-mode`（`window` 默认 / `sidebar`）；旧版本`dsh-hud-panel-mode` 不再读取。
 - **维护策略**：跟随 DSH 最新版本；对旧宿主回落路径保留但不保证实测。兼容矩阵只写真机验证过的版本。
