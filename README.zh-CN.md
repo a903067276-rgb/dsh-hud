@@ -33,7 +33,7 @@
 - **滚动条** —— 只在滚动时显示，停下约 0.7 秒后隐藏；不常驻、不预留滚动条槽。
 - **设置** —— 显示方式、关注仓库、提交记录条数、余额选项与自定义字段。
 
-> **DSH 0.3 适配（v1.9.14 沿用 v1.9.6）**：当前目录读取 `ctx.workingDirectory.get(session)`（旧宿主回退 `session.header.cwd`）；链接工作树用 git 探针判断（`.git` 是文件）；MCP 改用官方管理器 + loader 数据源；旧的未提交角标漏算关注仓库子仓库的问题也补上了。
+> **DSH 0.3 适配（v1.9.15 沿用 v1.9.6）**：当前目录读取 `ctx.workingDirectory.get(session)`（旧宿主回退 `session.header.cwd`）；链接工作树用 git 探针判断（`.git` 是文件）；MCP 改用官方管理器 + loader 数据源；旧的未提交角标漏算关注仓库子仓库的问题也补上了。
 
 ## 安装
 
@@ -83,7 +83,7 @@ dsh plugin --profile web add "github:a903067276-rgb/dsh-hud#main"
 └─────────────────────────────────┘      └────────────────────────────────────────────┘
 ```
 
-窗口模式读取官方会话面板 `[data-session-panel]` 的 DOM rect，固定在它下方 8px；用 `MutationObserver` + `ResizeObserver` 跟随面板出现/高度变化。Host 用一次 `bash -c` 采多仓库，并读官方 `workingDirectory` / `mcpManager` / loader。详情见 [docs/architecture.md](docs/architecture.md)。
+窗口模式读取官方会话面板 `[data-session-panel]` 的 DOM rect，固定在它下方 8px；用 `ResizeObserver`（面板 + composer）+ 800ms 低频兜底轮询跟随出现/高度变化（不观察整个 body；流式输出时每帧强制布局曾把 renderer 拖到 100% CPU）。Host 用一次 `bash -c` 采多仓库，并读官方 `workingDirectory` / `mcpManager` / loader。详情见 [docs/architecture.md](docs/architecture.md)。
 
 ## 注意事项
 

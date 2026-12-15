@@ -33,7 +33,7 @@ Session-level local changes, diffs, staging, reviews, and worktrees stay with DS
 - **Scrollbar** — visible only while scrolling, hidden about 0.7s after stopping; never permanently shown and no reserved gutter.
 - **Settings** — Display mode, watched repos, commit count, balance options.
 
-> **DSH 0.3 adaptation (v1.9.14 continues v1.9.6)**: current directory from `ctx.workingDirectory.get(session)` (fallback: `session.header.cwd`); linked worktrees use a git probe (`.git` is a file); MCP reads the official manager plus loader rows instead of removed `tools.schemas()`; watched-repo subrepo counting fixed.
+> **DSH 0.3 adaptation (v1.9.15 continues v1.9.6)**: current directory from `ctx.workingDirectory.get(session)` (fallback: `session.header.cwd`); linked worktrees use a git probe (`.git` is a file); MCP reads the official manager plus loader rows instead of removed `tools.schemas()`; watched-repo subrepo counting fixed.
 
 ## Install
 
@@ -83,7 +83,7 @@ Settings → HUD → Display mode → "右侧栏标签页（旧）" → Save →
 └───────────────────────────────────┘      └────────────────────────────────────────────────┘
 ```
 
-Window mode reads the official session panel's DOM `[data-session-panel]` rect and pins itself 8px below it; MutationObserver + ResizeObserver track panel appearance/resizes. The host runs git in a single `bash -c` and reads official `workingDirectory` / `mcpManager` / loader state. See [docs/architecture.md](docs/architecture.md).
+Window mode reads the official session panel's DOM `[data-session-panel]` rect and pins itself 8px below it. ResizeObserver on panel + composer plus an 800ms fallback poll tracks appearance/resizes; it does not observe the whole body (that forced a layout on every streaming update and pushed the renderer to 100% CPU). The host runs git in a single `bash -c` and reads official `workingDirectory` / `mcpManager` / loader state. See [docs/architecture.md](docs/architecture.md).
 
 ## Notes
 

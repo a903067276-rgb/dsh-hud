@@ -2,7 +2,7 @@
 
 两种显示模式共享同一套内容组件 `HudView`：
 
-- **window（默认）**：注册 `shell.overlay`（id `dsh-hud-window`）。组件测量官方会话面板 DOM（`[data-session-panel]`，仅可见时存在）的 `getBoundingClientRect()`，把 HUD 作为独立 fixed 卡片放在它正下方 8px、同宽同 left；自有圆角/边框/阴影/标题。用 `MutationObserver`(body childList) 感知面板出现/消失，`ResizeObserver` 跟面板高度变化，window resize 重算。面板隐藏 → anchor=null → 不渲染；面板重新出现 → 重新挂载并拉数据。
+- **window（默认）**：注册 `shell.overlay`（id `dsh-hud-window`）。组件测量官方会话面板 DOM（`[data-session-panel]`，仅可见时存在）的 `getBoundingClientRect()`，把 HUD 作为独立 fixed 卡片放在它正下方 8px、同宽同 left；自有圆角/边框/阴影/标题。用 `ResizeObserver`（面板 + composer）+ 800ms 兜底轮询感知面板出现/消失与高度变化，window resize 重算。**不要 observe(document.body)**：流式会话每帧 DOM 变动会触发 measure→强制 layout，曾把 renderer 拉到 100% CPU（1.9.15 修复）。面板隐藏 → anchor=null → 不渲染；面板重新出现 → 重新挂载并拉数据。
 - **sidebar（旧）**：设置里把 `localStorage['dsh-hud-display-mode']` 设为 `sidebar` 并刷新后，apply 改走旧两段式：`sidebarRightTabs.register({id:'dsh-hud', kind:'dsh-hud', title:'HUD'})` + `sidebar.right.pane.tab` key `dsh-hud` → `HudView variant=sidebar`。默认没有这个 key，回退 window（默认）。旧 localStorage 键 `dsh-hud-panel-mode` 不读取。
 
 ```

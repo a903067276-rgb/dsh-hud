@@ -173,6 +173,8 @@ test('源码：默认窗口 + 设置可选 sidebar；包含漂亮线性图标与
   assert.equal(source.includes('data-dsh-hud-toggle'), false)
   assert.equal(source.includes('fetchDiff'), false)
   assert.ok(source.includes('[data-session-panel]'))
+  assert.equal(source.includes('MutationObserver'), false, '不要 observe 整个 body：流式输出会触发大量强制布局')
+  assert.ok(source.includes('anchorTimer'))
   assert.ok(source.includes('anchor.top +'))
   assert.ok(source.includes('forgeChanges'))
   assert.ok(source.includes('source: { kind: "local" }'))
