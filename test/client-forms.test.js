@@ -25,6 +25,11 @@ function mockReact() {
       return [state[i], (next) => { state[i] = typeof next === 'function' ? next(state[i]) : next }]
     },
     useEffect() { hookIndex++ },
+    useRef(initial) {
+      const i = hookIndex++
+      if (!(i in state)) state[i] = { current: initial }
+      return state[i]
+    },
     useSyncExternalStore(_subscribe, getSnapshot) { hookIndex++; return getSnapshot() },
     __reset() { hookIndex = 0; state.length = 0 },
   }
